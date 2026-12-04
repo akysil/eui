@@ -6,16 +6,62 @@
  * Side Public License, v 1.
  */
 
-import React, { FunctionComponent, PropsWithChildren, useState } from 'react';
+import React, {
+  FunctionComponent,
+  PropsWithChildren,
+  StrictMode,
+  useState,
+} from 'react';
 import { EuiResizeObserver, useResizeObserver } from './resize_observer';
 import { sleep } from '../../../test';
 import { render } from '../../../test/rtl';
+import { createResizeObserverMock } from '../../../test/internal';
 import { act } from '@testing-library/react';
+
+// `hasResizeObserver` is read on import, and jsdom has no ResizeObserver
+jest.mock('./resize_observer', () => {
+  global.ResizeObserver = jest.fn();
+  return jest.requireActual('./resize_observer');
+});
 
 export async function waitforResizeObserver(period = 30) {
   // `period` defaults to 30 because its the delay used by the ResizeObserver polyfill
   await sleep(period);
 }
+
+describe('EuiResizeObserver', () => {
+  it('reports a resize in StrictMode', () => {
+    const resizeObserverMock = createResizeObserverMock();
+    global.ResizeObserver = resizeObserverMock.ResizeObserver;
+    const onResize = jest.fn();
+
+    const { getByTestSubject } = render(
+      <StrictMode>
+        <EuiResizeObserver onResize={onResize}>
+          {(resizeRef) => <div ref={resizeRef} data-test-subj="observed" />}
+        </EuiResizeObserver>
+      </StrictMode>
+    );
+
+    const activeObservers = resizeObserverMock.ResizeObserver.mock.results
+      .map(({ value }) => value as jest.Mocked<ResizeObserver>)
+      .filter(({ disconnect }) => disconnect.mock.calls.length === 0);
+    expect(activeObservers).toHaveLength(1);
+    expect(activeObservers[0].observe).toHaveBeenCalledWith(
+      getByTestSubject('observed')
+    );
+
+    resizeObserverMock.triggerCallback(
+      [
+        {
+          borderBoxSize: [{ inlineSize: 100, blockSize: 50 }],
+        } as unknown as ResizeObserverEntry,
+      ],
+      activeObservers[0]
+    );
+    expect(onResize).toHaveBeenCalledWith({ width: 100, height: 50 });
+  });
+});
 
 // EuiResizeObserver and useResizeObserver do not have a fallback for
 // environments that do not implement the ResizeObserver API.
