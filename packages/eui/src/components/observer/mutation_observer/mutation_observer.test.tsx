@@ -14,6 +14,7 @@ import React, {
 } from 'react';
 import { EuiMutationObserver, useMutationObserver } from './mutation_observer';
 import { sleep } from '../../../test';
+import { waitFor } from '@testing-library/react';
 import { render } from '../../../test/rtl';
 
 export async function waitforMutationObserver(period = 30) {
@@ -51,7 +52,6 @@ describe('EuiMutationObserver', () => {
   });
 
   it('watches for a mutation in StrictMode', async () => {
-    expect.assertions(1);
     const onMutation = jest.fn();
 
     const Wrapper: FunctionComponent<{ value: number }> = ({ value }) => (
@@ -73,9 +73,7 @@ describe('EuiMutationObserver', () => {
 
     rerender(<Wrapper value={6} />);
 
-    await waitforMutationObserver();
-
-    expect(onMutation).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onMutation).toHaveBeenCalledTimes(1));
   });
 });
 
