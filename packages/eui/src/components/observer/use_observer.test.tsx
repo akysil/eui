@@ -6,7 +6,7 @@
  * Side Public License, v 1.
  */
 
-import React from 'react';
+import React, { StrictMode } from 'react';
 import { render } from '../../test/rtl';
 import { useObserver, Observer } from './use_observer';
 
@@ -89,6 +89,35 @@ describe('useObserver', () => {
 
     expect(observer1.disconnect).toHaveBeenCalledTimes(1);
     expect(beginObserve).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps observing the node in StrictMode', () => {
+    const observers: Array<jest.Mocked<Observer>> = [];
+    const beginObserve = jest.fn(() => {
+      const observer = makeObserver();
+      observers.push(observer);
+      return observer;
+    });
+
+    const TestComponent = () => {
+      const updateChildNode = useObserver(beginObserve, 'Test');
+      return <div ref={updateChildNode} data-test-subj="observed" />;
+    };
+
+    const { getByTestSubject, unmount } = render(
+      <StrictMode>
+        <TestComponent />
+      </StrictMode>
+    );
+
+    expect(beginObserve).toHaveBeenLastCalledWith(getByTestSubject('observed'));
+    const activeObservers = observers.filter(
+      (observer) => !observer.disconnect.mock.calls.length
+    );
+    expect(activeObservers).toHaveLength(1);
+
+    unmount();
+    expect(activeObservers[0].disconnect).toHaveBeenCalledTimes(1);
   });
 
   it('disconnects the observer on unmount', () => {
