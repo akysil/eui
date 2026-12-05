@@ -47,8 +47,16 @@ export const useObserver = (
     if (childNodeRef.current == null) {
       throw new Error(`${componentNameRef.current} did not receive a ref`);
     }
+    // React 18 StrictMode runs this cleanup and effect again without calling
+    // the ref callback, so the observer has to be recreated here
+    // @see https://github.com/elastic/eui/issues/9029
+    if (observerRef.current == null) {
+      observerRef.current =
+        beginObserveRef.current(childNodeRef.current) ?? null;
+    }
     return () => {
       observerRef.current?.disconnect();
+      observerRef.current = null;
     };
   }, []);
 
