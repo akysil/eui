@@ -10,8 +10,9 @@
 /// <reference types="cypress-real-events" />
 /// <reference types="../../../cypress/support" />
 
-import React from 'react';
+import React, { StrictMode } from 'react';
 import { EuiAccordion, EuiAccordionProps } from './index';
+import { EuiFlyout } from '../flyout';
 
 const sharedProps: EuiAccordionProps = {
   buttonContent: 'Click me to toggle',
@@ -60,5 +61,31 @@ describe('EuiAccordion', () => {
     cy.realMount(<EuiAccordion {...sharedProps} />);
     cy.get('.euiAccordion__button').realClick();
     cy.focused().should('have.class', 'euiAccordion__button');
+  });
+
+  describe('in StrictMode within EuiFlyout', () => {
+    it('shows content when initially open', () => {
+      cy.mount(
+        <StrictMode>
+          <EuiFlyout aria-label="Flyout" onClose={() => {}}>
+            <EuiAccordion {...sharedProps} initialIsOpen={true} />
+          </EuiFlyout>
+        </StrictMode>
+      );
+      cy.get('[data-test-subj="childLink"]').should('be.visible');
+    });
+
+    it('shows content when opened', () => {
+      cy.mount(
+        <StrictMode>
+          <EuiFlyout aria-label="Flyout" onClose={() => {}}>
+            <EuiAccordion {...sharedProps} />
+          </EuiFlyout>
+        </StrictMode>
+      );
+      cy.get('[data-test-subj="childLink"]').should('not.be.visible');
+      cy.contains('button', 'Click me to toggle').click();
+      cy.get('[data-test-subj="childLink"]').should('be.visible');
+    });
   });
 });
